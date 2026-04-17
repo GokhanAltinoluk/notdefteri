@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#6366f1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Not Defteri" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Not Defteri</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#6366f1',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { background: #0f172a; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .safe-top { padding-top: env(safe-area-inset-top); }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    .tab-bar { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card { background: #1e293b; border-radius: 1rem; }
+    .btn-primary { background: #6366f1; color: white; border-radius: 0.75rem; padding: 0.75rem 1.5rem; font-weight: 600; transition: opacity 0.15s; }
+    .btn-primary:active { opacity: 0.8; }
+    .btn-danger { background: #ef4444; }
+    .input { background: #0f172a; border: 1px solid #334155; border-radius: 0.75rem; padding: 0.75rem 1rem; color: #f1f5f9; width: 100%; outline: none; font-size: 1rem; }
+    .input:focus { border-color: #6366f1; }
+    .record-btn { width: 72px; height: 72px; border-radius: 50%; background: #6366f1; display: flex; align-items: center; justify-content: center; transition: transform 0.1s, background 0.2s; }
+    .record-btn.recording { background: #ef4444; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+    .photo-container { position: relative; display: inline-block; width: 100%; }
+    .photo-overlay-text { position: absolute; bottom: 12px; left: 12px; right: 12px; background: rgba(0,0,0,0.6); color: white; padding: 8px 12px; border-radius: 8px; font-size: 14px; word-break: break-word; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; padding: 1rem; }
+    .modal.open { display: flex; }
+    .income { color: #4ade80; }
+    .expense { color: #f87171; }
+    .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .scroll-area { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<!-- APP WRAPPER -->
+<div class="flex flex-col h-screen">
+
+  <!-- HEADER -->
+  <div class="safe-top bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <h1 class="text-lg font-bold text-indigo-400" id="page-title">Notlar</h1>
+    <button id="add-btn" class="btn-primary text-sm px-4 py-2">+ Ekle</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="flex-1 overflow-hidden">
+
+    <!-- NOTLAR PAGE -->
+    <div id="page-notlar" class="page active h-full flex flex-col">
+      <div class="flex-1 scroll-area p-4 space-y-3" id="notes-list">
+        <p class="text-slate-500 text-center mt-10" id="notes-empty">Henüz not yok. + Ekle ile başlayın.</p>
+      </div>
+    </div>
+
+    <!-- GELİR/GİDER PAGE -->
+    <div id="page-finans" class="page h-full flex flex-col">
+      <!-- Özet -->
+      <div class="p-4 space-y-3">
+        <div class="card p-4 flex justify-between">
+          <div class="text-center flex-1">
+            <div class="text-xs text-slate-400 mb-1">Toplam Gelir</div>
+            <div class="text-xl font-bold income" id="total-income">₺0</div>
+          </div>
+          <div class="w-px bg-slate-700"></div>
+          <div class="text-center flex-1">
+            <div class="text-xs text-slate-400 mb-1">Toplam Gider</div>
+            <div class="text-xl font-bold expense" id="total-expense">₺0</div>
+          </div>
+          <div class="w-px bg-slate-700"></div>
+          <div class="text-center flex-1">
+            <div class="text-xs text-slate-400 mb-1">Bakiye</div>
+            <div class="text-xl font-bold" id="total-balance">₺0</div>
+          </div>
+        </div>
+      </div>
+      <div class="flex-1 scroll-area px-4 pb-4 space-y-2" id="finance-list">
+        <p class="text-slate-500 text-center mt-6" id="finance-empty">Henüz işlem yok.</p>
+      </div>
+    </div>
+
+    <!-- SES KAYITLARI PAGE -->
+    <div id="page-ses" class="page h-full flex flex-col">
+      <!-- Recorder -->
+      <div class="p-4">
+        <div class="card p-6 flex flex-col items-center gap-4">
+          <div class="text-slate-400 text-sm" id="rec-status">Kayda başlamak için butona basın</div>
+          <div class="text-3xl font-mono text-indigo-300" id="rec-timer">00:00</div>
+          <button id="record-btn" class="record-btn">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="white">
+              <circle cx="12" cy="12" r="6"/>
+            </svg>
+          </button>
+          <input id="rec-title" class="input text-center" placeholder="Kayıt adı (opsiyonel)" />
+        </div>
+      </div>
+      <div class="flex-1 scroll-area px-4 pb-4 space-y-3" id="audio-list">
+        <p class="text-slate-500 text-center mt-4" id="audio-empty">Henüz ses kaydı yok.</p>
+      </div>
+    </div>
+
+    <!-- FOTOĞRAFLAR PAGE -->
+    <div id="page-foto" class="page h-full flex flex-col">
+      <div class="flex-1 scroll-area p-4" id="photo-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <p class="text-slate-500 text-center mt-10 col-span-2" id="photo-empty">Henüz fotoğraf yok.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM TAB BAR -->
+  <div class="tab-bar bg-slate-900 border-t border-slate-800 flex">
+    <button class="tab-btn flex-1 flex flex-col items-center py-2 gap-1 text-indigo-400" data-page="notlar">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      <span class="text-xs">Notlar</span>
+    </button>
+    <button class="tab-btn flex-1 flex flex-col items-center py-2 gap-1 text-slate-400" data-page="finans">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      <span class="text-xs">Finans</span>
+    </button>
+    <button class="tab-btn flex-1 flex flex-col items-center py-2 gap-1 text-slate-400" data-page="ses">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span class="text-xs">Ses</span>
+    </button>
+    <button class="tab-btn flex-1 flex flex-col items-center py-2 gap-1 text-slate-400" data-page="foto">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      <span class="text-xs">Fotoğraf</span>
+    </button>
+  </div>
+</div>
+
+<!-- MODAL: Not Ekle -->
+<div class="modal" id="modal-note">
+  <div class="card w-full max-w-lg p-5 space-y-3">
+    <h2 class="text-lg font-bold">Not Ekle</h2>
+    <input id="note-title" class="input" placeholder="Başlık" />
+    <textarea id="note-body" class="input" rows="5" placeholder="Not içeriği..."></textarea>
+    <div class="flex gap-2">
+      <button class="btn-primary flex-1" id="save-note">Kaydet</button>
+      <button class="flex-1 bg-slate-700 rounded-xl py-3 font-semibold" id="cancel-note">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Finans Ekle -->
+<div class="modal" id="modal-finance">
+  <div class="card w-full max-w-lg p-5 space-y-3">
+    <h2 class="text-lg font-bold">İşlem Ekle</h2>
+    <div class="flex gap-2">
+      <button id="type-income" class="flex-1 py-2 rounded-xl font-semibold border-2 border-green-500 text-green-400">Gelir</button>
+      <button id="type-expense" class="flex-1 py-2 rounded-xl font-semibold border-2 border-slate-600 text-slate-400">Gider</button>
+    </div>
+    <input id="finance-desc" class="input" placeholder="Açıklama" />
+    <input id="finance-amount" class="input" type="number" placeholder="Tutar (₺)" inputmode="decimal" />
+    <select id="finance-category" class="input">
+      <option value="Genel">Genel</option>
+      <option value="Yemek">Yemek</option>
+      <option value="Ulaşım">Ulaşım</option>
+      <option value="Market">Market</option>
+      <option value="Fatura">Fatura</option>
+      <option value="Kira">Kira</option>
+      <option value="Sağlık">Sağlık</option>
+      <option value="Eğlence">Eğlence</option>
+      <option value="Giyim">Giyim</option>
+      <option value="Maaş">Maaş</option>
+      <option value="Diğer">Diğer</option>
+    </select>
+    <div class="flex gap-2">
+      <button class="btn-primary flex-1" id="save-finance">Kaydet</button>
+      <button class="flex-1 bg-slate-700 rounded-xl py-3 font-semibold" id="cancel-finance">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Fotoğraf Ekle -->
+<div class="modal" id="modal-photo">
+  <div class="card w-full max-w-lg p-5 space-y-3">
+    <h2 class="text-lg font-bold">Fotoğraf Ekle</h2>
+    <label class="block w-full">
+      <div class="input flex items-center justify-center gap-2 cursor-pointer py-4 border-dashed">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Fotoğraf Seç / Çek</span>
+      </div>
+      <input id="photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
+    </label>
+    <img id="photo-preview" class="w-full rounded-xl hidden max-h-48 object-cover" />
+    <input id="photo-note" class="input" placeholder="Fotoğraf üzerine not..." />
+    <div class="flex gap-2">
+      <button class="btn-primary flex-1" id="save-photo">Kaydet</button>
+      <button class="flex-1 bg-slate-700 rounded-xl py-3 font-semibold" id="cancel-photo">İptal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Foto Detay -->
+<div class="modal" id="modal-photo-detail">
+  <div class="card w-full max-w-lg overflow-hidden">
+    <div class="photo-container">
+      <img id="detail-img" class="w-full max-h-80 object-cover" />
+      <div class="photo-overlay-text" id="detail-note"></div>
+    </div>
+    <div class="p-4 flex gap-2">
+      <button class="flex-1 bg-slate-700 rounded-xl py-3 font-semibold" id="close-photo-detail">Kapat</button>
+      <button class="btn-primary btn-danger flex-1" id="delete-photo-detail">Sil</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
